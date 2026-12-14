@@ -82,13 +82,11 @@
         <label>Strength（元画像をどれだけ描き直すか）</label>
         <input type="number" id="strength" step="0.01" min="0" max="1">
         <input type="range" id="strengthRange" class="slider" min="0" max="1" step="0.01">
-        <div class="chips" id="strengthChips"></div>
         <div class="hint">写真風なら 0.7〜0.75、フラッシュとしてほぼ完成した絵なら 0.5〜0.55。0.8以上は形が崩れやすい。</div>
 
         <label>Scale（LoRAの作風の強さ）</label>
         <input type="number" id="scale" step="0.05" min="0" max="10">
         <input type="range" id="scaleRange" class="slider" min="0" max="10" step="0.05">
-        <div class="chips" id="scaleChips"></div>
         <div class="hint">ふだんは 1.2。作風が薄いときは 1.3、形が崩れたり頼んでないモチーフが増えたら 1.0〜1.1。</div>
 
         <label>Image Size（幅 × 高さ）</label>
@@ -209,23 +207,11 @@ $("saveKey").onclick = () => {
 function alertMsg(t) { setStatus(t, true); $("status").scrollIntoView({ behavior: "smooth", block: "center" }); }
 
 // ---------- settings ----------
-[0.5, 0.55, 0.7, 0.75].forEach(v => {
-  const b = document.createElement("button"); b.className = "chip"; b.textContent = v; b.type = "button";
-  b.onclick = () => { $("strength").value = v; syncChips(); };
-  $("strengthChips").appendChild(b);
-});
-[1.0, 1.1, 1.2, 1.3].forEach(v => {
-  const b = document.createElement("button"); b.className = "chip"; b.textContent = v.toFixed(1); b.type = "button";
-  b.onclick = () => { $("scale").value = v; syncChips(); };
-  $("scaleChips").appendChild(b);
-});
 $("strengthRange").oninput = () => { $("strength").value = $("strengthRange").value; syncChips(); };
 $("scaleRange").oninput = () => { $("scale").value = $("scaleRange").value; syncChips(); };
 function syncChips() {
   $("strengthRange").value = $("strength").value;
   $("scaleRange").value = $("scale").value;
-  [...$("strengthChips").children].forEach(b => b.classList.toggle("on", parseFloat(b.textContent) === parseFloat($("strength").value)));
-  [...$("scaleChips").children].forEach(b => b.classList.toggle("on", parseFloat(b.textContent) === parseFloat($("scale").value)));
 }
 $("strength").oninput = syncChips;
 $("scale").oninput = syncChips;
