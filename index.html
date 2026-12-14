@@ -9,11 +9,14 @@
   :root { --ink:#1b1b1b; --paper:#fbfaf6; --teal:#1f8a8a; --red:#c8372d; --line:#d8d4ca; --muted:#6b675f; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif; background:var(--paper); color:var(--ink); }
-  main { max-width:1100px; margin:0 auto; padding:24px 20px 60px; }
+  main { max-width:760px; margin:0 auto; padding:24px 20px 60px; }
   h1 { font-size:22px; margin:0 0 4px; }
   .sub { color:var(--muted); font-size:13px; margin-bottom:20px; }
-  .grid { display:grid; grid-template-columns: 380px 1fr; gap:24px; }
-  @media (max-width:860px){ .grid{ grid-template-columns:1fr; } }
+  .box { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:10px 0 6px; background:var(--paper); }
+  .box h3 { font-size:13px; margin:0 0 6px; }
+  .chip { min-height:36px; min-width:48px; }
+  button.small { min-height:36px; }
+  input, textarea, select { font-size:16px !important; }
   section { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
   section h2 { font-size:14px; margin:0 0 10px; }
   label { display:block; font-size:13px; margin:10px 0 4px; font-weight:600; }
@@ -33,7 +36,7 @@
   #preview { max-width:100%; max-height:260px; display:none; margin:8px auto 0; border-radius:6px; }
   #status { font-size:13px; margin-top:10px; white-space:pre-wrap; }
   #status.err { color:var(--red); }
-  .results { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
+  .results { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
   .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px; }
   .card img { width:100%; display:block; border-radius:4px; cursor:zoom-in; }
   .card .row { margin-top:6px; font-size:12px; color:var(--muted); }
@@ -52,37 +55,22 @@
   <h1>tmflash 生成ページ（image-to-image）</h1>
   <div class="sub">fal-ai/flux-lora/image-to-image を、LoRA といつもの設定入りで呼び出します。画像を入れて、プロンプトを貼って、生成を押すだけです。</div>
 
-  <div class="grid">
-    <div>
-      <section id="keySection">
-        <h2>① 最初の1回だけ：APIキーとLoRAのURL</h2>
-        <div id="keyState"></div>
-        <div id="keyForm">
-          <label>fal.ai の API Key</label>
-          <input type="password" id="apiKey" placeholder="API Key を貼る" autocomplete="off">
-          <label>LoRA v4 のURL（標準・必須）</label>
-          <input type="text" id="lora0" placeholder="https://v3b.fal.media/....safetensors" autocomplete="off">
-          <details style="margin-top:8px"><summary>v3・v2・v1 のURL（使うときだけ）</summary>
-            <label>v3</label><input type="text" id="lora1" autocomplete="off">
-            <label>v2</label><input type="text" id="lora2" autocomplete="off">
-            <label>v1</label><input type="text" id="lora3" autocomplete="off">
-          </details>
-          <div class="row" style="margin-top:10px">
-            <button class="small" id="saveKey">この端末のこのブラウザに保存</button>
-          </div>
-          <div class="hint">キーとURLはこのページのファイルには入っていません。いま使っている端末のブラウザの中（localStorage）にだけ保存され、fal.ai への送信にだけ使います。</div>
-        </div>
+  <div class="col">
+    <section>
+        <h2>① プロンプト</h2>
+        <textarea id="prompt" placeholder="tmflash style tattoo flash drawing, heavy grainy colored pencil texture, ..."></textarea>
+        <div class="hint">先頭は「tmflash style tattoo flash drawing」。前回のプロンプトは自動で残ります。</div>
       </section>
 
-      <section>
+    <section>
         <h2>② 元画像（ChatGPTの画像など）</h2>
-        <div id="drop">ここに画像をドラッグ、またはクリックして選ぶ<br><span class="hint">貼り付け（⌘V）もできます</span></div>
+        <div id="drop">タップして写真を選ぶ<br><span class="hint">Macではドラッグや貼り付け（⌘V）もできます</span></div>
         <input type="file" id="file" accept="image/*" hidden>
         <img id="preview" alt="">
         <div class="hint" id="imgInfo"></div>
       </section>
 
-      <section>
+    <section>
         <h2>③ 設定</h2>
         <label>LoRA</label>
         <select id="lora"></select>
@@ -106,8 +94,27 @@
         <div class="hint">画像を入れると、縦横比に合わせて自動で入ります（長辺1536、縦長2:3なら1024×1536）。手で変えてもかまいません。</div>
         <div class="cost" id="cost"></div>
 
-        <details style="margin-top:12px">
+        <details style="margin-top:12px" id="moreSettings">
           <summary>そのほかの設定（ふだんは触らない）</summary>
+          <div class="box">
+          <h3>最初の1回だけ：APIキーとLoRAのURL</h3>
+          <div id="keyState"></div>
+        <div id="keyForm">
+          <label>fal.ai の API Key</label>
+          <input type="password" id="apiKey" placeholder="API Key を貼る" autocomplete="off">
+          <label>LoRA v4 のURL（標準・必須）</label>
+          <input type="text" id="lora0" placeholder="https://v3b.fal.media/....safetensors" autocomplete="off">
+          <details style="margin-top:8px"><summary>v3・v2・v1 のURL（使うときだけ）</summary>
+            <label>v3</label><input type="text" id="lora1" autocomplete="off">
+            <label>v2</label><input type="text" id="lora2" autocomplete="off">
+            <label>v1</label><input type="text" id="lora3" autocomplete="off">
+          </details>
+          <div class="row" style="margin-top:10px">
+            <button class="small" id="saveKey">この端末のこのブラウザに保存</button>
+          </div>
+          <div class="hint">キーとURLはこのページのファイルには入っていません。いま使っている端末のブラウザの中（localStorage）にだけ保存され、fal.ai への送信にだけ使います。</div>
+        </div>
+          </div>
           <label>Num Inference Steps</label>
           <input type="number" id="steps" step="1" min="1" max="50">
           <label>CFG（Guidance Scale）</label>
@@ -122,30 +129,22 @@
             <button class="small" id="resetSettings">いつもの設定に戻す</button>
           </div>
         </details>
-      </section>
-    </div>
-
-    <div>
-      <section>
-        <h2>④ プロンプト</h2>
-        <textarea id="prompt" placeholder="tmflash style tattoo flash drawing, heavy grainy colored pencil texture, ..."></textarea>
-        <div class="hint">先頭は「tmflash style tattoo flash drawing」。前回のプロンプトは自動で残ります。</div>
         <button class="main" id="run">生成する</button>
         <div id="status"></div>
       </section>
 
-      <section>
+    <section>
         <h2>結果</h2>
+        <div class="row" id="saveAllRow" style="display:none;margin-bottom:8px"><button class="small" id="saveAll">全部まとめて保存</button></div>
         <div class="results" id="results"><div class="hint">まだありません</div></div>
       </section>
 
-      <section>
+    <section>
         <h2>これまでの結果（このブラウザに最新20回分）</h2>
-        <div class="hint">fal.ai 上の画像URLを覚えているだけです。消えることがあるので、気に入ったものは「保存」してください。</div>
+        <div class="hint">fal.ai 上の画像URLを覚えているだけです。消えることがあるので、気に入ったものは上の結果の「保存」で保存してください。iPadでは「保存」を押すと共有メニューが出るので、「画像を保存」を選ぶと写真アプリ（カメラロール）に入ります。</div>
         <div id="history"></div>
         <div class="row" style="margin-top:8px"><button class="small" id="clearHistory">履歴を消す</button></div>
       </section>
-    </div>
   </div>
 </main>
 <div id="lightbox"><img alt=""></div>
@@ -155,6 +154,7 @@ const ENDPOINT = "fal-ai/flux-lora/image-to-image";
 const QUEUE = "https://queue.fal.run/";
 const LORA_NAMES = ["v4（標準）", "v3（旧）", "v2（旧）", "v1（旧）"];
 let LORAS = [];
+const PRESET_LORAS = []; // Mac版だけURLが入る。公開版は空のまま
 const DEFAULTS = { lora: 0, strength: 0.7, scale: 1.2, steps: 28, cfg: 3.5, num: 4, seed: "", fmt: "jpeg", w: 1024, h: 1536 };
 const K = { key: "tmflash.falKey", loras: "tmflash.loraUrls", prompt: "tmflash.prompt", hist: "tmflash.history" };
 const $ = id => document.getElementById(id);
@@ -164,6 +164,7 @@ let imageDataUrl = null;
 function loadLoras() {
   let urls = [];
   try { urls = JSON.parse(localStorage.getItem(K.loras) || "[]"); } catch {}
+  if (!urls.length || !urls[0]) urls = PRESET_LORAS;
   LORAS = LORA_NAMES.map((n, i) => ({ name: n, url: urls[i] || "" })).filter(l => l.url);
   $("lora").innerHTML = "";
   LORAS.forEach((l, i) => { const o = document.createElement("option"); o.value = i; o.textContent = l.name; $("lora").appendChild(o); });
@@ -176,6 +177,7 @@ function renderKey() {
     $("keyForm").style.display = "none";
     $("delKey").onclick = () => { localStorage.removeItem(K.key); localStorage.removeItem(K.loras); renderKey(); };
     $("editKey").onclick = () => {
+      $("moreSettings").open = true;
       let urls = []; try { urls = JSON.parse(localStorage.getItem(K.loras) || "[]"); } catch {}
       [0, 1, 2, 3].forEach(i => $("lora" + i).value = urls[i] || "");
       $("keyForm").style.display = "block";
@@ -183,18 +185,20 @@ function renderKey() {
   } else {
     $("keyState").innerHTML = "";
     $("keyForm").style.display = "block";
+    $("moreSettings").open = true;
   }
 }
 $("saveKey").onclick = () => {
   const v = $("apiKey").value.trim() || localStorage.getItem(K.key) || "";
   const urls = [0, 1, 2, 3].map(i => $("lora" + i).value.trim());
   if (!v) return alertMsg("APIキーを貼ってください。");
+  if (!urls[0] && PRESET_LORAS[0]) urls.splice(0, 4, ...PRESET_LORAS.map((u, i) => urls[i] || u));
   if (!/^https:\/\/\S+$/.test(urls[0])) return alertMsg("LoRA v4 のURL（https://〜）を貼ってください。");
   if (urls.some(u => u && !/^https:\/\/\S+$/.test(u))) return alertMsg("URLは https:// から始まる形で貼ってください。");
   localStorage.setItem(K.key, v);
   localStorage.setItem(K.loras, JSON.stringify(urls));
   $("apiKey").value = "";
-  renderKey(); applyDefaults(true); setStatus("保存しました。");
+  renderKey(); applyDefaults(true); $("moreSettings").open = false; setStatus("保存しました。");
 };
 function alertMsg(t) { setStatus(t, true); $("status").scrollIntoView({ behavior: "smooth", block: "center" }); }
 
@@ -296,7 +300,7 @@ function explainError(status, body) {
   return "エラー（" + status + "）\n" + raw;
 }
 $("run").onclick = async () => {
-  if (!localStorage.getItem(K.key) || !LORAS.length) return setStatus("先に ① で APIキーとLoRAのURLを保存してください。", true);
+  if (!localStorage.getItem(K.key) || !LORAS.length) return setStatus("先に「そのほかの設定」の中で、APIキーとLoRAのURLを保存してください。", true);
   if (!imageDataUrl) return setStatus("先に ② で元画像を入れてください。", true);
   const prompt = $("prompt").value.trim();
   if (!prompt) return setStatus("プロンプトを貼ってください。", true);
@@ -343,7 +347,11 @@ $("run").onclick = async () => {
   }
 };
 
+let resultFiles = [];
 function showResults(out, input, loraName) {
+  resultFiles = [];
+  prepareFiles((out.images || []).map(x => x.url), input.output_format);
+  $("saveAllRow").style.display = (out.images || []).length > 1 ? "flex" : "none";
   const box = $("results"); box.innerHTML = "";
   const imgs = out.images || [];
   if (out.has_nsfw_concepts && out.has_nsfw_concepts.some(Boolean)) setStatus("一部の画像がセーフティチェックで黒く塗られた可能性があります。", true);
@@ -352,7 +360,7 @@ function showResults(out, input, loraName) {
     d.innerHTML = '<img alt=""><div class="row"><span>' + (i + 1) + '枚目</span><button class="small">保存</button></div>';
     d.querySelector("img").src = im.url;
     d.querySelector("img").onclick = () => zoom(im.url);
-    d.querySelector("button").onclick = () => save(im.url, i + 1, input.output_format);
+    d.querySelector("button").onclick = () => saveFiles([i]);
     box.appendChild(d);
   });
   const meta = document.createElement("div"); meta.className = "hint"; meta.style.gridColumn = "1 / -1";
@@ -364,14 +372,37 @@ function showResults(out, input, loraName) {
   localStorage.setItem(K.hist, JSON.stringify(h.slice(0, 20)));
   renderHistory();
 }
-async function save(url, n, fmt) {
-  const name = "tmflash_" + new Date().toISOString().slice(0, 19).replace(/[-:T]/g, "") + "_" + n + "." + (fmt === "png" ? "png" : "jpg");
-  try {
-    const b = await (await fetch(url)).blob();
-    const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = name; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  } catch { window.open(url, "_blank"); }
+// 結果の画像を先に読み込んでおく（iPadの共有シートはタップ直後に開かないと止められるため）
+async function prepareFiles(urls, fmt) {
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, "");
+  resultFiles = urls.map(() => null);
+  await Promise.all(urls.map(async (u, i) => {
+    try {
+      const b = await (await fetch(u)).blob();
+      const ext = b.type.includes("png") ? "png" : "jpg";
+      resultFiles[i] = new File([b], "tmflash_" + stamp + "_" + (i + 1) + "." + ext, { type: b.type || "image/jpeg" });
+    } catch { resultFiles[i] = { url: u }; }
+  }));
 }
+async function saveFiles(idx) {
+  const files = idx.map(i => resultFiles[i]).filter(f => f instanceof File);
+  if (!files.length) {
+    if (idx.some(i => resultFiles[i] === null)) return setStatus("画像を読み込み中です。少し待ってからもう一度押してください。", true);
+    const f = resultFiles[idx[0]]; if (f && f.url) window.open(f.url, "_blank");
+    return;
+  }
+  // iPad・iPhone：共有シートを開く →「画像を保存」でカメラロール（写真）に入る
+  if (navigator.canShare && navigator.canShare({ files })) {
+    try { await navigator.share({ files }); return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  // Macなど：ダウンロード
+  files.forEach(f => {
+    const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
+}
+$("saveAll").onclick = () => saveFiles(resultFiles.map((_, i) => i));
 function zoom(url) { $("lightbox").querySelector("img").src = url; $("lightbox").style.display = "flex"; }
 $("lightbox").onclick = () => $("lightbox").style.display = "none";
 function renderHistory() {
