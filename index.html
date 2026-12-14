@@ -62,7 +62,7 @@
         <textarea id="prompt" placeholder="tmflash style tattoo flash drawing, heavy grainy colored pencil texture, ..."></textarea>
         <div class="row" style="margin-top:6px;justify-content:space-between">
           <div class="hint" style="margin:0">先頭は「tmflash style tattoo flash drawing」。前回のプロンプトは自動で残ります。</div>
-          <button class="small" id="clearPrompt" type="button">プロンプトを消す</button>
+          <button class="small" id="clearPrompt" type="button">Delete and Paste</button>
         </div>
       </section>
 
@@ -289,7 +289,15 @@ document.addEventListener("paste", e => {
 // ---------- prompt ----------
 $("prompt").value = localStorage.getItem(K.prompt) || "";
 $("prompt").oninput = () => localStorage.setItem(K.prompt, $("prompt").value);
-$("clearPrompt").onclick = () => { $("prompt").value = ""; localStorage.removeItem(K.prompt); $("prompt").focus(); };
+$("clearPrompt").onclick = async () => {
+  // 今のプロンプトを消して、コピーしてある文を貼り付ける
+  let text = "";
+  try { text = await navigator.clipboard.readText(); } catch {}
+  $("prompt").value = text;
+  if (text) localStorage.setItem(K.prompt, text); else localStorage.removeItem(K.prompt);
+  if (!text) { $("prompt").focus(); setStatus("貼り付けできなかったので、消すだけにしました。欄を長押しして「ペースト」してください。", true); }
+  else setStatus("");
+};
 
 // ---------- run ----------
 function setStatus(t, err) { $("status").textContent = t; $("status").className = err ? "err" : ""; }
