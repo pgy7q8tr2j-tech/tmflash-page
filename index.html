@@ -59,7 +59,10 @@
     <section>
         <h2>① プロンプト</h2>
         <textarea id="prompt" placeholder="tmflash style tattoo flash drawing, heavy grainy colored pencil texture, ..."></textarea>
-        <div class="hint">先頭は「tmflash style tattoo flash drawing」。前回のプロンプトは自動で残ります。</div>
+        <div class="row" style="margin-top:6px;justify-content:space-between">
+          <div class="hint" style="margin:0">先頭は「tmflash style tattoo flash drawing」。前回のプロンプトは自動で残ります。</div>
+          <button class="small" id="clearPrompt" type="button">プロンプトを消す</button>
+        </div>
       </section>
 
     <section>
@@ -279,6 +282,7 @@ document.addEventListener("paste", e => {
 // ---------- prompt ----------
 $("prompt").value = localStorage.getItem(K.prompt) || "";
 $("prompt").oninput = () => localStorage.setItem(K.prompt, $("prompt").value);
+$("clearPrompt").onclick = () => { $("prompt").value = ""; localStorage.removeItem(K.prompt); $("prompt").focus(); };
 
 // ---------- run ----------
 function setStatus(t, err) { $("status").textContent = t; $("status").className = err ? "err" : ""; }
