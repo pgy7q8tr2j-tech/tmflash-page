@@ -64,7 +64,7 @@ small.note{display:block;color:var(--sub);font-size:12px;line-height:1.5}
   <img id="img2" alt="色斑をつけた線画">
   <button class="dl" id="dl2" type="button">保存する</button>
 </div>
-<small class="note">「保存する」で保存できないときは、画像を長押しして保存してください。プレビューは白い背景で見えていますが、保存される画像は背景が透明です。</small>
+<small class="note">iPhone・iPadでは「保存する」を押すと共有メニューが開くので、「画像を保存」を選ぶと写真に入ります。保存できないときは、画像を長押しして保存してください。プレビューは白い背景で見えていますが、保存される画像は背景が透明です。</small>
 </main>
 <script>
 "use strict";
@@ -202,7 +202,7 @@ let dlNs;const dlReady=(async()=>{if(!inClaude){dlNs=null;return}try{dlNs=await 
 function anchorSave(blob,name){const u=URL.createObjectURL(blob);const a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(u)},60000)}
 const saved={};
 function show(n,blob,name){const url=URL.createObjectURL(blob);$("img"+n).src=url;$("img"+n).style.display="";if(n===2)$("wait2").style.display="none";saved[n]={blob,name};$("out"+n).style.display="block";$("dl"+n).style.display=(inClaude&&dlNs===null)?"none":"block"}
-for(const n of [1,2])$("dl"+n).onclick=async()=>{const f=saved[n];if(!f)return;await dlReady;if(!dlNs){if(!inClaude){anchorSave(f.blob,f.name);$("status").textContent=`保存：${f.name}`;return}$("status").textContent="ここでは保存ボタンが使えません。画像を長押しして保存してください。";return}
+for(const n of [1,2])$("dl"+n).onclick=async()=>{const f=saved[n];if(!f)return;await dlReady;if(!dlNs){if(!inClaude){const file=new File([f.blob],f.name,{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});$("status").textContent="共有メニューを閉じました（「画像を保存」で写真に入ります）"}catch(e){if(e&&e.name!=="AbortError")anchorSave(f.blob,f.name)}return}anchorSave(f.blob,f.name);$("status").textContent=`保存：${f.name}`;return}$("status").textContent="ここでは保存ボタンが使えません。画像を長押しして保存してください。";return}
   try{await dlNs.save({filename:f.name,data:f.blob});$("status").textContent=`保存しました：${f.name}`}
   catch(e){const c=e&&e.code;$("status").textContent=c==="declined"?"保存をやめました":c==="rate_limited"?"少し待ってからもう一度押してください":"保存できませんでした。画像を長押しして保存してください。"}};
 
