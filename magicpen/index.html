@@ -60,6 +60,7 @@ small.note{display:block;color:var(--sub);font-size:12px;line-height:1.5}
 </div>
 <div class="card out" id="out2">
   <h2>色斑つき（透過）</h2>
+  <p id="wait2" class="note" style="display:none">色斑をつけています。上の画像のあと、ここに出ます。少し時間がかかります…</p>
   <img id="img2" alt="色斑をつけた線画">
   <button class="dl" id="dl2" type="button">保存する</button>
 </div>
@@ -111,6 +112,10 @@ function sample(a,W,H,x,y,mode){// mode 0: 外は0 / 1: 折り返し
   const x0=Math.floor(x),y0=Math.floor(y),tx=x-x0,ty=y-y0;
   const g=(xx,yy)=>(xx<0||yy<0||xx>=W||yy>=H)?(mode===1?a[Math.min(H-1,Math.max(0,yy))*W+Math.min(W-1,Math.max(0,xx))]:0):a[yy*W+xx];
   return (g(x0,y0)*(1-tx)+g(x0+1,y0)*tx)*(1-ty)+(g(x0,y0+1)*(1-tx)+g(x0+1,y0+1)*tx)*ty}
+function sampleR(a,W,H,x,y){// 折り返しつきの双一次補間（sample mode 1 と同じ結果、速い版）
+  const W1=W-1,H1=H-1;if(x<0)x=-x;if(y<0)y=-y;if(x>W1)x=2*W1-x;if(y>H1)y=2*H1-y;if(x<0)x=0;if(y<0)y=0;if(x>W1)x=W1;if(y>H1)y=H1;
+  const x0=x|0,y0=y|0,tx=x-x0,ty=y-y0,x1=x0<W1?x0+1:W1,y1=y0<H1?y0+1:H1,r0=y0*W,r1=y1*W;
+  return (a[r0+x0]*(1-tx)+a[r0+x1]*tx)*(1-ty)+(a[r1+x0]*(1-tx)+a[r1+x1]*tx)*ty}
 function std(a,mask){let n=0,s=0,s2=0;for(let i=0;i<a.length;i++){if(mask&&!mask[i])continue;n++;s+=a[i];s2+=a[i]*a[i]}if(!n)return 1;const m=s/n;return Math.sqrt(Math.max(0,s2/n-m*m))}
 function edt(fg,W,H){// fgの画素から、いちばん近い非fg画素までの距離
   const INF=1e20,f=new Float64Array(Math.max(W,H)),d=new Float64Array(Math.max(W,H)),v=new Int32Array(Math.max(W,H)),z=new Float64Array(Math.max(W,H)+1);
@@ -166,23 +171,23 @@ async function blackmura(a,W,H,seed,K){
   const ink=new Uint8Array(N);for(let i=0;i<N;i++)ink[i]=a[i]>0.5?1:0;
   const dist=edt(ink,W,H);for(let i=0;i<N;i++)if(!ink[i])dist[i]=0;
   const db=blur(dist,W,H,6*sc);const tx=new Float32Array(N),ty=new Float32Array(N);
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const g=(xx,yy)=>db[Math.min(H-1,Math.max(0,yy))*W+Math.min(W-1,Math.max(0,xx))];
-    const gx=(g(x+1,y-1)+2*g(x+1,y)+g(x+1,y+1))-(g(x-1,y-1)+2*g(x-1,y)+g(x-1,y+1));
-    const gy=(g(x-1,y+1)+2*g(x,y+1)+g(x+1,y+1))-(g(x-1,y-1)+2*g(x,y-1)+g(x+1,y-1));
-    const nn=Math.sqrt(gx*gx+gy*gy)+1e-6;tx[y*W+x]=-gy/nn;ty[y*W+x]=gx/nn}
-  function band(s,sd,aniso){const n=normals(rng,N);let d;
+  for(let y=0;y<H;y++){const ru=(y>0?y-1:0)*W,rc=y*W,rd=(y<H-1?y+1:H-1)*W;for(let x=0;x<W;x++){const xl=x>0?x-1:0,xr=x<W-1?x+1:W-1;
+    const gx=(db[ru+xr]+2*db[rc+xr]+db[rd+xr])-(db[ru+xl]+2*db[rc+xl]+db[rd+xl]);
+    const gy=(db[rd+xl]+2*db[rd+x]+db[rd+xr])-(db[ru+xl]+2*db[ru+x]+db[ru+xr]);
+    const nn=Math.sqrt(gx*gx+gy*gy)+1e-6;tx[y*W+x]=-gy/nn;ty[y*W+x]=gx/nn}}
+  async function band(s,sd,aniso){const n=normals(rng,N);let d;
     if(aniso){const b=blur(n,W,H,s);const acc=new Float32Array(N);
-      for(let k=0;k<7;k++){const t=-1.3*s+2.6*s*k/6;for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;acc[i]+=sample(b,W,H,x+tx[i]*t,y+ty[i]*t,1)}}
+      for(let k=0;k<7;k++){const t=-1.3*s+2.6*s*k/6;await tick();for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;acc[i]+=sampleR(b,W,H,x+tx[i]*t,y+ty[i]*t)}}
       const b2=blur(acc,W,H,2*s);d=acc;for(let i=0;i<N;i++)d[i]=acc[i]-b2[i]}
     else{const b1=blur(n,W,H,s),b2=blur(n,W,H,2*s);d=b1;for(let i=0;i<N;i++)d[i]=b1[i]-b2[i]}
     const k=sd/(std(d,ink)+1e-6);for(let i=0;i<N;i++)d[i]*=k;return d}
   const gray=new Float32Array(N).fill(25);const add=(d,f=1)=>{for(let i=0;i<N;i++)gray[i]+=d[i]*f};
-  await step("色斑：細かいムラ…");add(band(1*sc,0.5));add(band(2*sc,0.9));add(band(4*sc,1.6));
-  await step("色斑：形に沿ったムラ…");add(band(8*sc,2.6,true));add(band(16*sc,2.6,true));
-  await step("色斑：大きなムラ…");add(band(32*sc,1.4));
+  await step("色斑：細かいムラ…");add(await band(1*sc,0.5));add(await band(2*sc,0.9));add(await band(4*sc,1.6));
+  await step("色斑：形に沿ったムラ…");add(await band(8*sc,2.6,true));add(await band(16*sc,2.6,true));
+  await step("色斑：大きなムラ…");add(await band(32*sc,1.4));
   const lw=Math.floor(W/16)+2,lh=Math.floor(H/16)+2;let lo=blur(normals(rng,lw*lh),lw,lh,6);lo=resizeBilinear(lo,lw,lh,W,H,W,H);add(lo,3.5/(std(lo,ink)+1e-6));
   await step("色斑：濃い粒…");
-  const s1=band(4*sc,1,true),s2=band(8*sc,1,true);
+  const s1=await band(4*sc,1,true),s2=await band(8*sc,1,true);
   for(let i=0;i<N;i++){const sp=s1[i]+0.7*s2[i];gray[i]-=Math.max(sp-1.5,0)*7}
   const out=new Float32Array(N);
   for(let i=0;i<N;i++){let g=25+(gray[i]-25)*K;g+=3*Math.exp(-Math.max(dist[i]-sc,0)/(2*sc));g=Math.min(70,Math.max(4,g));out[i]=Math.min(1,Math.max(0,a[i]*(1-g/255)))}
@@ -196,7 +201,7 @@ const inClaude=typeof window.claude!=="undefined"&&window.claude&&typeof window.
 let dlNs;const dlReady=(async()=>{if(!inClaude){dlNs=null;return}try{dlNs=await window.claude.use("downloads")}catch(e){dlNs=null}})();
 function anchorSave(blob,name){const u=URL.createObjectURL(blob);const a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(u)},60000)}
 const saved={};
-function show(n,blob,name){const url=URL.createObjectURL(blob);$("img"+n).src=url;saved[n]={blob,name};$("out"+n).style.display="block";$("dl"+n).style.display=(inClaude&&dlNs===null)?"none":"block"}
+function show(n,blob,name){const url=URL.createObjectURL(blob);$("img"+n).src=url;$("img"+n).style.display="";if(n===2)$("wait2").style.display="none";saved[n]={blob,name};$("out"+n).style.display="block";$("dl"+n).style.display=(inClaude&&dlNs===null)?"none":"block"}
 for(const n of [1,2])$("dl"+n).onclick=async()=>{const f=saved[n];if(!f)return;await dlReady;if(!dlNs){if(!inClaude){anchorSave(f.blob,f.name);$("status").textContent=`保存：${f.name}`;return}$("status").textContent="ここでは保存ボタンが使えません。画像を長押しして保存してください。";return}
   try{await dlNs.save({filename:f.name,data:f.blob});$("status").textContent=`保存しました：${f.name}`}
   catch(e){const c=e&&e.code;$("status").textContent=c==="declined"?"保存をやめました":c==="rate_limited"?"少し待ってからもう一度押してください":"保存できませんでした。画像を長押しして保存してください。"}};
@@ -216,7 +221,7 @@ $("go").onclick=async()=>{
     const t0=performance.now();
     const a1=await markerize(ink,W,H,seed,K);
     show(1,await toPng(a1,W,H),`${name}_透過.png`);
-    if(M>0){const a2=await blackmura(a1,W,H,seed,M);show(2,await toPng(a2,W,H),`${name}_黒ムラ強さ${M.toFixed(1)}_透過.png`)}
+    if(M>0){$("img2").style.display="none";$("dl2").style.display="none";$("wait2").style.display="block";$("out2").style.display="block";await tick();const a2=await blackmura(a1,W,H,seed,M);show(2,await toPng(a2,W,H),`${name}_黒ムラ強さ${M.toFixed(1)}_透過.png`)}
     $("status").textContent=`できました（${((performance.now()-t0)/1000).toFixed(1)}秒）`;
   }catch(e){$("status").textContent="途中で止まりました。画像が大きすぎる可能性があります。";console.error(e)}
   $("go").disabled=false};
